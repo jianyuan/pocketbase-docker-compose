@@ -1,4 +1,4 @@
-FROM alpine:3.24
+FROM alpine:3.25
 
 ARG PB_VERSION=0.43.1
 ARG PB_RELEASE_ID=wj5ql8fugtzf3fm
