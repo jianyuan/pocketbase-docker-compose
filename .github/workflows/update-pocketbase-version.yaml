@@ -26,11 +26,14 @@ jobs:
       - id: latest
         name: Get latest PocketBase release
         run: |
+          # Only consider releases that are at least 24 hours old
+          cutoff="$(date -u -d '24 hours ago' '+%Y-%m-%d %H:%M:%S.000Z')"
+          filter="draft=false && channel.repository=\"zp5ouhdxhh8k2o0\" && channel.name=\"default\" && created < '${cutoff}'"
           release="$(curl -fsS --get 'https://ganigeorgiev.com/api/collections/releases/records' \
             --data-urlencode 'perPage=1' \
             --data-urlencode 'skipTotal=1' \
             --data-urlencode 'sort=-semver' \
-            --data-urlencode 'filter=draft=false && channel.repository="zp5ouhdxhh8k2o0" && channel.name="default"' \
+            --data-urlencode "filter=$filter" \
             | jq -r '.items[0] | "\(.tag) \(.id)"')"
           tag_name="${release% *}"
           release_id="${release#* }"
