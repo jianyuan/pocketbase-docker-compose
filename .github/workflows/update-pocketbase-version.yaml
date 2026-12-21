@@ -26,9 +26,12 @@ jobs:
       - id: latest
         name: Get latest PocketBase release
         run: |
-          # Only consider releases that are at least 24 hours old
-          cutoff="$(date -u -d '24 hours ago' '+%Y-%m-%d %H:%M:%S.000Z')"
-          filter="draft=false && channel.repository=\"zp5ouhdxhh8k2o0\" && channel.name=\"default\" && created < '${cutoff}'"
+          filter="draft=false && channel.repository=\"zp5ouhdxhh8k2o0\" && channel.name=\"default\""
+          # Scheduled runs only consider releases that are at least 24 hours old
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+            cutoff="$(date -u -d '24 hours ago' '+%Y-%m-%d %H:%M:%S.000Z')"
+            filter="$filter && created < '${cutoff}'"
+          fi
           release="$(curl -fsS --get 'https://ganigeorgiev.com/api/collections/releases/records' \
             --data-urlencode 'perPage=1' \
             --data-urlencode 'skipTotal=1' \
@@ -47,7 +50,14 @@ jobs:
       - name: Update Dockerfile.pocketbase with latest PocketBase release
         run: |
           latest_version="${{ steps.latest.outputs.tag_name }}"
-          sed -i "s/^ARG PB_VERSION=.*/ARG PB_VERSION=${latest_version#v}/" Dockerfile.pocketbase
+          latest_version="${latest_version#v}"
+          current_version="$(grep -m1 '^ARG PB_VERSION=' Dockerfile.pocketbase | cut -d= -f2)"
+          # A manual run may have already merged a release newer than the scheduled cutoff
+          if [ "$(printf '%s\n' "$current_version" "$latest_version" | sort -V | tail -n1)" != "$latest_version" ]; then
+            echo "Already on newer version $current_version, skipping $latest_version"
+            exit 0
+          fi
+          sed -i "s/^ARG PB_VERSION=.*/ARG PB_VERSION=${latest_version}/" Dockerfile.pocketbase
           sed -i "s/^ARG PB_RELEASE_ID=.*/ARG PB_RELEASE_ID=${{ steps.latest.outputs.release_id }}/" Dockerfile.pocketbase
 
       - id: cpr
